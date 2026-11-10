@@ -37,6 +37,9 @@ pub enum Work {
     Resume(u8, CoId, u32),
     /// A script note's duration is up.
     Release(NoteRef),
+    /// The note a `-1` child plays for ended: the child's note-off, which
+    /// its release callback may hold back.
+    KeyUp(NoteRef),
     /// Script slots run `on pgs_changed`.
     PgsChanged,
     /// A script slot's listener timer fires, if it is still that generation.

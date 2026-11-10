@@ -455,7 +455,8 @@ impl Engine {
         let event = match work {
             Work::Input(event) => event,
             Work::Resume(slot, co, wait) => return self.resume(slot, co, wait),
-            Work::Release(note) => return self.end_note(note),
+            Work::Release(note) => return self.end_note(note, false),
+            Work::KeyUp(note) => return self.end_note(note, true),
             Work::PgsChanged => return self.run_pgs_changed(),
             Work::Listen {
                 slot,
@@ -561,7 +562,17 @@ impl Engine {
     /// child whose key went up) does not end a pedalled note. A script that
     /// keeps the pedal from the engine (`ignore_controller` on CC 64) leaves
     /// the pedal up here and holds its notes itself.
-    fn end_note(&mut self, note: NoteRef) {
+    ///
+    /// `by_key`: the note is a `-1` child whose key went up, not one the
+    /// script ended. That note-off is an event like a key's own, and the
+    /// child's release callback may hold it back with `ignore_event`: the
+    /// child plays on until the script ends it. Pianos that sustain their
+    /// notes themselves (`NO_SYS_SCRIPT_PEDAL`) hold a pedalled note this
+    /// way and `note_off` it when the pedal lifts (NOIRE, whose `on release`
+    /// reads the child's id at key-up and ignores it while the pedal is
+    /// down). Kontakt is not measured here: NOIRE sustaining in it is the
+    /// evidence.
+    fn end_note(&mut self, note: NoteRef, by_key: bool) {
         let Some(n) = self.notes.get(note) else {
             return;
         };
@@ -576,8 +587,11 @@ impl Engine {
             }
             return;
         }
-        if n.origin != Origin::Host {
-            self.release_callbacks(note);
+        if n.origin != Origin::Host && self.release_callbacks(note).is_some() && by_key {
+            if let Some(n) = self.notes.get_mut(note) {
+                n.key_up = true;
+            }
+            return;
         }
         if pedal {
             if let Some(n) = self.notes.get_mut(note)
@@ -682,7 +696,10 @@ impl Engine {
         let mut from = 0;
         while let Some(child) = self.notes.next_child(note, from) {
             from = child.slot() + 1;
-            self.queue_end(child);
+            if !self.queue.push(self.now, Work::KeyUp(child)) {
+                self.stats.events_refused += 1;
+                self.release(child);
+            }
         }
     }
 
