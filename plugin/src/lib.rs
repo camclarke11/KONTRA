@@ -16,6 +16,7 @@ mod input;
 mod live;
 mod look;
 mod midi_out;
+mod pedals;
 #[cfg(test)]
 mod playtest;
 mod practice;
@@ -258,6 +259,8 @@ pub struct Dsp {
     song: Option<song::Playing>,
     /// A take being recorded ([`record`]).
     record: record::Capture,
+    /// The player's sustain pedal and the song's, as one ([`pedals`]).
+    pedals: pedals::Pedals,
 }
 
 /// The control tick: carries out requests, frees what audio retired and
@@ -486,6 +489,7 @@ impl PluginLogic for Kontra {
         s.gain = db_to_linear(p.volume.value());
         s.input = Vec::with_capacity(EVENTS);
         s.chunk = Vec::with_capacity(EVENTS);
+        s.pedals = pedals::Pedals::new(EVENTS);
         s.until_tick = 0;
         let rate = c.sample_rate.round() as u32;
         let Ok(store) = Store::new(StoreConfig::DEFAULT) else {
@@ -571,13 +575,12 @@ impl PluginLogic for Kontra {
         (p.shared.record).process(&mut s.record, s.rate, frames, &s.input);
         // And for the editor to show as it is played.
         p.shared.live.process(s.rate, &s.input);
-        // A MIDI file the editor plays, alongside the host's events.
-        if p.shared
-            .song
-            .process(&mut s.song, s.rate, frames, &mut s.input)
-        {
-            song::sort_by_frame(&mut s.input);
-        }
+        // A MIDI file the editor plays, alongside the host's events, on
+        // one sustain pedal: the song's lift leaves the player's down.
+        let played = s.input.len();
+        (p.shared.song).process(&mut s.song, s.rate, frames, &mut s.input);
+        s.pedals.merge(&mut s.input, played);
+        song::sort_by_frame(&mut s.input);
         // All of it sent on to other apps, when MIDI out is on.
         p.shared.midi_out.process(s.rate, &s.input);
         // The master ramps from the last block's gain to this one's.
