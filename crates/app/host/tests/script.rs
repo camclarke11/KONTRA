@@ -575,6 +575,60 @@ fn a_script_that_bypasses_the_system_pedal_ends_notes_under_it() {
     assert_eq!(e.active_voices(), 0);
 }
 
+/// NOIRE's way (and its sibling pianos'): the system pedal bypassed, the key
+/// ignored, a `-1` child for it. The key's going up is the child's note-off,
+/// and `on release` holds it back with `ignore_event` while the pedal is
+/// down; the pedal's lift `note_off`s the child, which no callback holds.
+/// The engine ended the child at key-up whatever its callback said, so a
+/// song's pedal sustained nothing on these pianos.
+#[test]
+fn a_bypassing_script_holds_a_child_by_ignoring_its_key_up() {
+    let mut store = Store::new(StoreConfig::DEFAULT).unwrap();
+    let z = zone(&mut store, 0.5, 0);
+    let mut e = engine(
+        &store,
+        vec![z],
+        "on init
+            SET_CONDITION(NO_SYS_SCRIPT_PEDAL)
+            declare %child[128]
+            declare %held[128]
+        end on
+        on note
+            ignore_event($EVENT_ID)
+            %child[$EVENT_NOTE] := play_note($EVENT_NOTE, $EVENT_VELOCITY, 0, -1)
+        end on
+        on release
+            if ($EVENT_ID # %child[$EVENT_NOTE])
+                ignore_event($EVENT_ID)
+                exit
+            end if
+            %child[$EVENT_NOTE] := 0
+            if (%CC[64] >= 64)
+                ignore_event($EVENT_ID)
+                %held[$EVENT_NOTE] := $EVENT_ID
+            end if
+        end on
+        on controller
+            if ($CC_NUM = 64 and %CC[64] < 64 and %held[60] # 0)
+                note_off(%held[60])
+                %held[60] := 0
+            end if
+        end on",
+    );
+    assert!((level(&mut e, &[pedal(127), on(60)]) - 0.5).abs() < 1e-3);
+    assert!(
+        (level(&mut e, &[off(60)]) - 0.5).abs() < 1e-3,
+        "held by the script"
+    );
+    assert!((level(&mut e, &[]) - 0.5).abs() < 1e-3);
+    assert_eq!(level(&mut e, &[pedal(0)]), 0.0, "ended at the pedal's lift");
+    level(&mut e, &[]);
+    assert_eq!(e.active_voices(), 0);
+    // Without the pedal the key-up ends it.
+    assert!((level(&mut e, &[on(60)]) - 0.5).abs() < 1e-3);
+    assert_eq!(level(&mut e, &[off(60)]), 0.0);
+}
+
 /// Kontakt's own pedal is a switch at the MIDI threshold: 64 and above
 /// hold, 63 and below let go (MIDI 1.0 CC 64, "≤63 off, ≥64 on"; KSP
 /// scripts test `%CC[64] < 64` for up, as EvilDragon advises on VI-Control).
