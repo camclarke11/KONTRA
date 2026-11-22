@@ -121,8 +121,14 @@ impl Auto {
         if let Some(kind) = kind {
             shared.request(Request::Export(kind));
         }
+        // A path, or a link to download first.
         if let Some(path) = var("KONTRA_TRANSCRIBE") {
-            shared.request(Request::Transcribe(path.into()));
+            let source = if path.starts_with("https://") || path.starts_with("http://") {
+                crate::transcribe::Source::Link(path)
+            } else {
+                crate::transcribe::Source::File(path.into())
+            };
+            shared.request(Request::Transcribe(source));
         }
         if var("KONTRA_MIDI_OUT").is_some()
             && let Err(e) = shared.midi_out.set(true)
@@ -157,6 +163,10 @@ pub fn act(shared: &Shared, action: &Action) -> bool {
         Action::Transcribe(kontra_ui::transcribe::Do::Pick) => {
             let from = dirs::audio_dir().or_else(dirs::home_dir);
             shared.transcribe.dialog.ask(from);
+        }
+        Action::Transcribe(kontra_ui::transcribe::Do::Link(link)) => {
+            let source = crate::transcribe::Source::Link(link.clone());
+            shared.request(Request::Transcribe(source));
         }
         Action::Transcribe(kontra_ui::transcribe::Do::Cancel) => shared.transcribe.cancel(),
         Action::MidiThru(on) => {

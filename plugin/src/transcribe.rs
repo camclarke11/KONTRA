@@ -1,5 +1,6 @@
 //! A recording turned into a MIDI song ([`kontra_transcribe`]): the player
-//! picks or drops a recording, a thread of its own reads it, isolates its
+//! picks or drops a recording, or pastes a link to one online (which
+//! [`crate::download`] fetches first), a thread of its own reads it, isolates its
 //! piano from any voice or band (unless the Songs tab says not to, or the
 //! separation model is missing), hears its notes and pedal, and writes
 //! them as a MIDI file into the transcriptions folder
@@ -23,13 +24,26 @@ struct Progress {
     /// Done, in ten-thousandths.
     done: AtomicU32,
     cancel: AtomicBool,
-    /// What it is doing: [`READING`], [`ISOLATING`] or [`LISTENING`].
+    /// What it is doing: [`DOWNLOADING`], [`READING`], [`ISOLATING`] or
+    /// [`LISTENING`].
     stage: AtomicU8,
+    /// The recording's name: its file's, or once downloaded, its title.
+    name: Mutex<String>,
 }
 
 const READING: u8 = 0;
 const ISOLATING: u8 = 1;
 const LISTENING: u8 = 2;
+const DOWNLOADING: u8 = 3;
+
+/// The recording to transcribe.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Source {
+    /// An audio file.
+    File(PathBuf),
+    /// A link to one online, which yt-dlp downloads ([`crate::download`]).
+    Link(String),
+}
 
 impl Progress {
     fn set(&self, done: f64) {
@@ -43,8 +57,6 @@ impl Progress {
 }
 
 struct Job {
-    /// The recording's file name.
-    name: String,
     progress: Arc<Progress>,
     thread: JoinHandle<Result<PathBuf, String>>,
 }
@@ -118,10 +130,43 @@ fn isolate(
     Ok(audio::resample(&mono, rate, RATE))
 }
 
+/// The recording at `source` heard and written into `folder` as a MIDI
+/// file, a link's audio downloaded first (and then let go); `progress`
+/// told how far it is.
+fn run(
+    source: &Source,
+    folder: &Path,
+    isolated: bool,
+    progress: &Progress,
+) -> Result<PathBuf, String> {
+    let link = match source {
+        Source::File(audio) => return hear(audio, folder, isolated, progress),
+        Source::Link(link) => link,
+    };
+    // The model is needed whatever is downloaded: say so before fetching.
+    kontra_transcribe::model_path().ok_or(
+        "the transcription model is not installed (piano-transcription.onnx; see tools/transcribe-model)",
+    )?;
+    static N: AtomicU32 = AtomicU32::new(0);
+    let n = N.fetch_add(1, Ordering::Relaxed);
+    let into = std::env::temp_dir().join(format!("kontra-link-{}-{n}", std::process::id()));
+    progress.stage.store(DOWNLOADING, Ordering::Relaxed);
+    let made = crate::download::audio(link, &into, &|d| progress.set(d), &progress.cancel)
+        .and_then(|audio| {
+            if let Some(name) = audio.file_name() {
+                *lock(&progress.name) = name.to_string_lossy().into_owned();
+            }
+            progress.stage.store(READING, Ordering::Relaxed);
+            hear(&audio, folder, isolated, progress)
+        });
+    std::fs::remove_dir_all(&into).ok();
+    made
+}
+
 /// The recording at `audio` heard and written into `folder` as a MIDI
 /// file, its piano `isolated` first when the separator is there;
 /// `progress` told how far it is.
-fn run(
+fn hear(
     audio: &Path,
     folder: &Path,
     isolated: bool,
@@ -179,28 +224,28 @@ impl Transcriber {
     /// Starts transcribing the recording at `audio` on a thread of its
     /// own, into `folder`, its piano `isolated` first, unless one is under
     /// way.
-    pub fn start(&self, audio: PathBuf, folder: PathBuf, isolated: bool) {
+    pub fn start(&self, source: Source, folder: PathBuf, isolated: bool) {
         let mut job = lock(&self.job);
         if job.is_some() {
             return;
         }
-        let name = audio.file_name().map_or_else(
-            || audio.display().to_string(),
-            |n| n.to_string_lossy().into_owned(),
-        );
-        let progress = Arc::new(Progress::default());
+        let name = match &source {
+            Source::File(audio) => audio.file_name().map_or_else(
+                || audio.display().to_string(),
+                |n| n.to_string_lossy().into_owned(),
+            ),
+            Source::Link(link) => link.clone(),
+        };
+        let progress = Arc::new(Progress {
+            name: Mutex::new(name),
+            ..Progress::default()
+        });
         let theirs = Arc::clone(&progress);
         let thread = std::thread::Builder::new()
             .name("kontra-transcribe".into())
-            .spawn(move || run(&audio, &folder, isolated, &theirs));
+            .spawn(move || run(&source, &folder, isolated, &theirs));
         match thread {
-            Ok(thread) => {
-                *job = Some(Job {
-                    name,
-                    progress,
-                    thread,
-                });
-            }
+            Ok(thread) => *job = Some(Job { progress, thread }),
             Err(e) => *lock(&self.last) = Some(Err(format!("it did not start: {e}"))),
         }
     }
@@ -215,10 +260,12 @@ impl Transcriber {
     /// What the Songs tab shows.
     pub fn shown(&self) -> Transcribing {
         let job = lock(&self.job).as_ref().map(|j| {
+            let name = lock(&j.progress.name).clone();
             let what = match j.progress.stage.load(Ordering::Relaxed) {
-                READING => format!("Reading {}", j.name),
-                ISOLATING => format!("Isolating the piano in {}", j.name),
-                _ => format!("Transcribing {}", j.name),
+                DOWNLOADING => format!("Downloading {name}"),
+                READING => format!("Reading {name}"),
+                ISOLATING => format!("Isolating the piano in {name}"),
+                _ => format!("Transcribing {name}"),
             };
             (what, j.progress.done())
         });
@@ -287,7 +334,7 @@ mod tests {
         }
         let t = Transcriber::default();
         t.start(
-            PathBuf::from("/nowhere/take.wav"),
+            Source::File(PathBuf::from("/nowhere/take.wav")),
             std::env::temp_dir(),
             false,
         );

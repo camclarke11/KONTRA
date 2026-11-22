@@ -9,6 +9,7 @@
 //! behind a mutex the audio thread never sees.
 
 mod align;
+mod download;
 mod editor;
 mod export;
 mod folder;
@@ -150,8 +151,9 @@ pub enum Request {
     Songbook(kontra_ui::app::SongAction),
     /// Export the song played last ([`export`]).
     Export(export::Kind),
-    /// Transcribe the recording at this path into a song ([`transcribe`]).
-    Transcribe(std::path::PathBuf),
+    /// Transcribe a recording, a file or a link to one, into a song
+    /// ([`transcribe`]).
+    Transcribe(transcribe::Source),
 }
 
 impl Shared {
@@ -328,10 +330,10 @@ impl BackgroundTask for Tick {
                     }
                 }
                 Request::Export(kind) => export(p, rack, kind, &mut report),
-                Request::Transcribe(path) => {
+                Request::Transcribe(source) => {
                     p.shared
                         .transcribe
-                        .start(path, transcribe::folder(), book.isolate());
+                        .start(source, transcribe::folder(), book.isolate());
                 }
             }
             if loads {
@@ -354,9 +356,11 @@ impl BackgroundTask for Tick {
         // A recording picked to transcribe; one transcribed is listed in
         // the Songs tab and plays.
         if let Some(path) = p.shared.transcribe.dialog.picked() {
-            p.shared
-                .transcribe
-                .start(path, transcribe::folder(), book.isolate());
+            p.shared.transcribe.start(
+                transcribe::Source::File(path),
+                transcribe::folder(),
+                book.isolate(),
+            );
         }
         let (made, transcribing) = p.shared.transcribe.tick();
         match made {

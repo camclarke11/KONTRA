@@ -356,6 +356,17 @@ pub fn nudge(
 
 /// A one-line field with a dim `hint` while empty and a search glyph.
 pub fn field(ui: &mut Ui, id: impl Into<Id>, hint: &str, value: &mut String) -> Response {
+    field_with(ui, id, hint, Icon::Search, value)
+}
+
+/// A one-line field with a dim `hint` while empty and `icon` before it.
+pub fn field_with(
+    ui: &mut Ui,
+    id: impl Into<Id>,
+    hint: &str,
+    icon: Icon,
+    value: &mut String,
+) -> Response {
     let id: Id = id.into();
     let empty = value.is_empty();
     let edit = text_input(ui, id, value);
@@ -370,7 +381,7 @@ pub fn field(ui: &mut Ui, id: impl Into<Id>, hint: &str, value: &mut String) -> 
         );
     }
     let el = row![
-        glyph(Icon::Search, TEXT, secondary()),
+        glyph(icon, TEXT, secondary()),
         stack(body_layers).grow(1).min_w(0)
     ]
     .align(Align::Center)

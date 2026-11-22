@@ -151,8 +151,9 @@ fn what_the_player_plays_reaches_the_editor_and_a_songs_notes_do_not() {
 
 /// A piano recording dropped on the editor becomes a MIDI song in the
 /// transcriptions folder, listed and playing. It needs the model and a
-/// recording: set KONTRA_TRANSCRIBE_MODEL and KONTRA_TRANSCRIBE_AUDIO to
-/// run it (it is skipped otherwise; the model is not in the repository).
+/// recording: set KONTRA_TRANSCRIBE_MODEL and KONTRA_TRANSCRIBE_AUDIO (a
+/// file, or a link to one online, which needs yt-dlp) to run it (it is
+/// skipped otherwise; the model is not in the repository).
 #[test]
 fn a_dropped_recording_becomes_a_song_that_plays() {
     let (Some(_), Some(audio)) = (
@@ -167,10 +168,14 @@ fn a_dropped_recording_becomes_a_song_that_plays() {
     };
     let (params, _dsp) = activate(&empty.write());
     let folder = std::env::temp_dir().join(format!("kontra-made-{}", std::process::id()));
-    params
-        .shared
-        .transcribe
-        .start(PathBuf::from(audio), folder.clone(), true);
+    // A link is downloaded first.
+    let audio = audio.to_string_lossy().into_owned();
+    let source = if audio.starts_with("https://") {
+        crate::transcribe::Source::Link(audio)
+    } else {
+        crate::transcribe::Source::File(PathBuf::from(audio))
+    };
+    params.shared.transcribe.start(source, folder.clone(), true);
     assert!(params.shared.transcribe.shown().job.is_some(), "under way");
     let started = std::time::Instant::now();
     let made = loop {
