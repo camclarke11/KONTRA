@@ -235,6 +235,12 @@ impl Songbook {
                     self.changed();
                 }
             }
+            SongAction::Listen(on) => {
+                if self.prefs.listen != on {
+                    self.prefs.listen = on;
+                    self.changed();
+                }
+            }
             // Carried out by the tick, which reports what goes wrong ([`Songbook::trash`]).
             SongAction::Play(_) | SongAction::AddFolder(None) | SongAction::Trash(_) => {}
         }
@@ -279,6 +285,12 @@ impl Songbook {
     #[must_use]
     pub fn isolate(&self) -> bool {
         !self.prefs.whole_mix
+    }
+
+    /// Whether practice is by ear, as the player last left it.
+    #[must_use]
+    pub fn listen(&self) -> bool {
+        self.prefs.listen
     }
 
     /// Lists `folder` and reads it.

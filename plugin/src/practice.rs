@@ -1,6 +1,7 @@
 //! Practice ("wait") mode: the song waits at each note the player has to
 //! play until they play it, on their MIDI keyboard (or the computer's, or
-//! the editor's). They choose whose notes are theirs ([`Hands`]): the song
+//! the editor's), or on a keyboard with no cable that the microphone hears
+//! ([`crate::mic`]). They choose whose notes are theirs ([`Hands`]): the song
 //! does not play those, and plays the rest along with them. Hands are
 //! voices (a track and channel each): the highest on average is the right
 //! hand, the lowest the left, whichever track a file puts first; a song of
@@ -84,8 +85,14 @@ impl Voices {
 /// What the editor and the audio thread share.
 pub struct Practice {
     hands: AtomicU8,
-    /// The editor keyboard's keys, pressed (true) and let go.
+    /// The editor keyboard's keys, pressed (true) and let go; and those
+    /// the microphone hears.
     presses: ArrayQueue<(u8, bool)>,
+    /// Whether the microphone listens, and the keys the song itself played
+    /// while it does: heard back from the loudspeakers, they are not the
+    /// player's.
+    listening: AtomicBool,
+    sung: ArrayQueue<u8>,
     waiting: AtomicBool,
     /// The keys wanted, struck and wrong, each in two halves.
     want: [AtomicU64; 2],
@@ -101,6 +108,8 @@ impl Default for Practice {
         Self {
             hands: AtomicU8::new(0),
             presses: ArrayQueue::new(64),
+            listening: AtomicBool::new(false),
+            sung: ArrayQueue::new(256),
             waiting: AtomicBool::new(false),
             want: Default::default(),
             struck: Default::default(),
@@ -140,6 +149,23 @@ impl Practice {
         let _ = self.presses.force_push((key, on));
     }
 
+    /// The microphone listens from now (or no longer): the gate says what
+    /// the song itself plays.
+    pub fn listen(&self, on: bool) {
+        self.listening.store(on, Ordering::Relaxed);
+        while self.sung.pop().is_some() {}
+    }
+
+    /// The keys the song itself played since this was last asked.
+    pub fn sung(&self) -> Keys {
+        std::iter::from_fn(|| self.sung.pop()).fold(0, |keys, key| keys | bit(key))
+    }
+
+    /// The keys the song waits for next, and those of them struck.
+    pub fn wanted(&self) -> (Keys, Keys) {
+        (load(&self.want), load(&self.struck))
+    }
+
     /// What the editor shows.
     pub fn shown(&self) -> kontra_ui::practice::Practice {
         kontra_ui::practice::Practice {
@@ -148,6 +174,7 @@ impl Practice {
             want: keys(load(&self.want)),
             struck: keys(load(&self.struck)),
             wrong: keys(load(&self.wrong)),
+            ear: kontra_ui::practice::Listening::default(),
         }
     }
 
@@ -296,6 +323,19 @@ impl Gate {
             .fold(0, |k, n| k | bit(n.key))
     }
 
+    /// Tells the microphone the keys the song itself plays as it moves
+    /// over `frames` (from, to): the notes that are not the player's.
+    fn sing(&self, practice: &Practice, (from, to): (u64, u64), rate: f64) {
+        let at = |n: &Note| (n.start * rate).round() as u64;
+        let first = self.notes.partition_point(|n| at(n) < from);
+        let sung = (self.notes.iter().skip(first))
+            .take_while(|n| at(n) < to)
+            .filter(|n| !self.mine(n));
+        for note in sung {
+            let _ = practice.sung.force_push(note.key);
+        }
+    }
+
     /// Where the song waits next, in song frames: the first note of the
     /// player's next chord, while they practise.
     pub fn waits_at(&self) -> Option<u64> {
@@ -370,6 +410,9 @@ impl Gate {
         let mut end = frame + ((frames - idle) as f64 * speed).round() as u64;
         if let Some(c) = self.chord {
             end = end.min(c.frame.max(frame));
+        }
+        if practice.listening.load(Ordering::Relaxed) {
+            self.sing(practice, (frame, end), rate);
         }
         let waiting = self.chord.is_some_and(|c| c.frame == end);
         let want = self.chord.map_or(0, |c| c.keys);
@@ -594,6 +637,25 @@ mod tests {
         assert_eq!(p.shown().want, [36]);
         assert!(!g.plays(0, [0x80, 40, 0]) && g.plays(1, [0x90, 72, 100]));
         assert_eq!(Voices::of(&[]), Voices(None));
+    }
+
+    /// Listening, the microphone is told the song's own notes as they
+    /// play, and not the player's.
+    #[test]
+    fn the_song_says_what_it_plays_itself() {
+        let (mut g, p) = gate(Hands::Right);
+        run(&mut g, &p, 0, 30);
+        assert_eq!(p.sung(), 0, "not listening, nothing is said");
+        p.listen(true);
+        // Waiting at 1 s, where the left hand's C2 also starts: not yet.
+        run(&mut g, &p, 1000, 2);
+        assert_eq!(p.sung(), 0);
+        assert_eq!(p.wanted(), (bit(60), 0));
+        // The player's C lets the song on: it plays its C2.
+        g.clock(&p, &[on(0, 60)], (1000, 100), RATE, 1.);
+        assert_eq!(p.sung(), bit(36));
+        assert_eq!(p.sung(), 0, "said once");
+        assert_eq!(p.wanted().0, bit(64) | bit(67));
     }
 
     #[test]

@@ -131,6 +131,41 @@ fn record_export_and_practice_ask_for_what_they_name() {
     assert_eq!(app.practice.hands, Hands::Left);
 }
 
+/// Practice by ear: the microphone beside "Practice" switches it; while it
+/// listens it shows how loud it hears, and what is wrong when it cannot.
+#[test]
+fn practice_by_ear_is_switched_beside_practice() {
+    use kontra_ui::practice::Listening;
+    let mut ui = kontra_ui::ui();
+    let mut app = editor();
+    settle(&mut ui, &mut app);
+    let named = |ui: &Ui, id: &str| ui.scene().is_some_and(|s| s.surface(id).is_some());
+    assert!(named(&ui, "practice-listen"));
+    assert!(!named(&ui, "practice-level"), "not listening, no level");
+    assert_eq!(
+        click(&mut ui, &mut app, "practice-listen"),
+        [Action::Listen(true)]
+    );
+    assert!(app.practice.ear.on);
+    // The host opens the microphone once a hand is chosen.
+    app.practice.ear = Listening {
+        on: true,
+        hearing: true,
+        level: 0.3,
+        problem: None,
+    };
+    settle(&mut ui, &mut app);
+    assert!(named(&ui, "practice-level"));
+    // One the system keeps from the app says so, and shows no level.
+    app.practice.ear.problem = Some("the microphone gives no sound".into());
+    settle(&mut ui, &mut app);
+    assert!(!named(&ui, "practice-level"));
+    assert_eq!(
+        click(&mut ui, &mut app, "practice-listen"),
+        [Action::Listen(false)]
+    );
+}
+
 /// The marks lie over the keys, and the keys still play under them.
 #[test]
 fn the_practice_marks_leave_the_keys_playable() {
@@ -142,6 +177,7 @@ fn the_practice_marks_leave_the_keys_playable() {
         want: vec![60],
         struck: Vec::new(),
         wrong: vec![62],
+        ear: Default::default(),
     };
     settle(&mut ui, &mut app);
     let named = |ui: &Ui, id: &str| ui.scene().is_some_and(|s| s.surface(id).is_some());

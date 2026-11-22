@@ -358,7 +358,9 @@ fn a_recording_is_transcribed_from_the_songs_tab() {
     settle(&mut ui, &mut app);
     assert_eq!(
         click(&mut ui, &mut app, "transcribe-link-go"),
-        [Action::Transcribe(Do::Link("https://youtu.be/jNQXAC9IVRw".into()))]
+        [Action::Transcribe(Do::Link(
+            "https://youtu.be/jNQXAC9IVRw".into()
+        ))]
     );
     assert!(app.view.songs.link.is_empty(), "the field empties");
     app.transcribe = Transcribing {

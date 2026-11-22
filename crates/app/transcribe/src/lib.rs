@@ -12,6 +12,7 @@
 //! notes with sub-frame onsets and offsets, and pedal presses.
 
 pub mod audio;
+pub mod live;
 pub mod post;
 pub mod separate;
 

@@ -356,6 +356,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             want: vec![76],
             struck: vec![],
             wrong: vec![73],
+            ear: Default::default(),
         };
         state(&out, "7-busy", size, busy, none)?;
         state(&out, "8-settings", size, playing(), |ui, app| {

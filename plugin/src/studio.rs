@@ -15,6 +15,7 @@ use crate::{Request, Shared};
 pub fn fill(shared: &Shared, app: &mut App) {
     app.record = shared.record.shown();
     app.practice = shared.song.practice.shown();
+    app.practice.ear = shared.mic.shown();
     app.export = shared.export.shown(shared.song.path().as_deref());
     app.transcribe = shared.transcribe.shown();
     app.midi_thru = shared.midi_out.is_on();
@@ -50,7 +51,8 @@ pub fn played(shared: &Shared, event: &Event) {
 /// tests and screenshots, as `KONTRA_PLAY` plays a song: read on the first
 /// tick, after the song starts.
 ///
-/// - `KONTRA_PRACTICE=right|left|both`: practise those hands.
+/// - `KONTRA_PRACTICE=right|left|both`: practise those hands;
+///   `KONTRA_LISTEN=1` by ear, through the microphone ([`crate::mic`]).
 /// - `KONTRA_RECORD=<seconds>`: record a take that long, into
 ///   `KONTRA_RECORDINGS` if set; `KONTRA_COUNT_IN=1` counts it in.
 /// - `KONTRA_EXPORT=audio` or `video:<height>:<fps>`: export the song.
@@ -95,6 +97,9 @@ impl Auto {
         };
         if let Some(hands) = hands {
             shared.song.practice.set_hands(hands);
+        }
+        if var("KONTRA_LISTEN").is_some() {
+            shared.mic.switch(true);
         }
         if let Some(folder) = var("KONTRA_RECORDINGS") {
             shared.record.set_folder(folder.into());
@@ -160,6 +165,12 @@ pub fn act(shared: &Shared, action: &Action) -> bool {
             }
         },
         Action::Practice(hands) => shared.song.practice.set_hands(*hands),
+        // Switched at once, and kept ([`crate::songbook`]).
+        Action::Listen(on) => {
+            shared.mic.switch(*on);
+            let keep = kontra_ui::app::SongAction::Listen(*on);
+            shared.request(Request::Songbook(keep));
+        }
         Action::Transcribe(kontra_ui::transcribe::Do::Pick) => {
             let from = dirs::audio_dir().or_else(dirs::home_dir);
             shared.transcribe.dialog.ask(from);

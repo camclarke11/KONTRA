@@ -440,7 +440,12 @@ fn bar(ui: &mut Ui, app: &mut App, song: &Song, out: &mut Vec<Action>) -> El {
         app.practice.hands = hands;
         out.push(Action::Practice(hands));
     }
-    let mut controls = vec![play, practice.el, vrule().h(CONTROL * 0.6)];
+    let listen = crate::practice::listen(ui, &app.practice.ear);
+    if listen.changed {
+        app.practice.ear.on = !app.practice.ear.on;
+        out.push(Action::Listen(app.practice.ear.on));
+    }
+    let mut controls = vec![play, practice.el, listen.el, vrule().h(CONTROL * 0.6)];
     for (n, group) in settings(ui, "stage", song, labels, out)
         .into_iter()
         .enumerate()

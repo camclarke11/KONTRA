@@ -29,6 +29,9 @@ pub struct SongPrefs {
     /// Transcribe a recording as it is, voice and all, rather than its
     /// piano alone (which is the default).
     pub whole_mix: bool,
+    /// Practice by ear: the microphone hears the player's keys while they
+    /// practise.
+    pub listen: bool,
 }
 
 /// The touch-ups a song gets when it is read, each only where the file

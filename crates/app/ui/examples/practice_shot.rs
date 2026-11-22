@@ -113,6 +113,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             want: vec![64, 71],
             struck: vec![64],
             wrong: vec![73],
+            ear: Default::default(),
         };
         settle(&mut ui, &mut app, size)?;
         shoot(&ui, &out.join(format!("studio-{w}-busy.png")), size)?;

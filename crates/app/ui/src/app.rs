@@ -453,6 +453,9 @@ pub enum Action {
     Record(crate::record::Do),
     /// Practice with these hands, or not at all ([`crate::practice`]).
     Practice(crate::practice::Hands),
+    /// Practise by ear, the microphone hearing the player's keys (true),
+    /// or not.
+    Listen(bool),
     /// Export the song, or cancel the export ([`crate::export`]).
     Export(crate::export::Do),
     /// Transcribe a recording into a MIDI song, or stop ([`crate::transcribe`]).

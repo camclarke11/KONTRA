@@ -836,6 +836,7 @@ pub fn editor(params: Arc<KontraParams>) -> Box<dyn Editor> {
             | keying.waiting()
             // Practice marks a key struck or a wrong one, song moving or not.
             | watched.shared.song.practice.changed()
+            | watched.shared.mic.changed()
             // A key the player struck: drawn as it is.
             | watched.shared.live.waiting()
     })
