@@ -348,6 +348,19 @@ fn a_recording_is_transcribed_from_the_songs_tab() {
         click(&mut ui, &mut app, "transcribe-isolate"),
         [Action::Songs(SongAction::Isolate(true))]
     );
+    // A link pasted is downloaded and transcribed; what is not a link
+    // asks nothing.
+    assert!(shown(&ui, "transcribe-link"));
+    app.view.songs.link = "not a link".into();
+    settle(&mut ui, &mut app);
+    assert!(click(&mut ui, &mut app, "transcribe-link-go").is_empty());
+    app.view.songs.link = " https://youtu.be/jNQXAC9IVRw ".into();
+    settle(&mut ui, &mut app);
+    assert_eq!(
+        click(&mut ui, &mut app, "transcribe-link-go"),
+        [Action::Transcribe(Do::Link("https://youtu.be/jNQXAC9IVRw".into()))]
+    );
+    assert!(app.view.songs.link.is_empty(), "the field empties");
     app.transcribe = Transcribing {
         job: Some(("Isolating the piano in Nocturne take.m4a".into(), 0.42)),
         ready: true,

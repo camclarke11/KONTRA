@@ -806,7 +806,11 @@ pub fn editor(params: Arc<KontraParams>) -> Box<dyn Editor> {
                 dropping.shared.request(Request::Song(path.clone()));
             }
             if let Some(path) = &recording {
-                dropping.shared.request(Request::Transcribe(path.clone()));
+                dropping
+                    .shared
+                    .request(Request::Transcribe(crate::transcribe::Source::File(
+                        path.clone(),
+                    )));
             }
             for path in &folders {
                 dropping.shared.request(Request::AddRoot(path.clone()));

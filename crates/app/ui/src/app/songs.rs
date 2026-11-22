@@ -104,6 +104,8 @@ pub struct Played {
 pub struct SongView {
     pub shelf: SongShelf,
     pub search: String,
+    /// A link to a recording online, being typed or pasted to transcribe.
+    pub link: String,
     /// Folders folded shut, by their heading.
     pub folded: Vec<String>,
     /// The song whose × was clicked, asking "Delete?" until it is clicked
@@ -242,7 +244,13 @@ pub(super) fn view(ui: &mut Ui, app: &mut App, out: &mut Vec<Action>) -> El {
     // A recording made into a song ([`crate::transcribe`]).
     let mut asked = Vec::new();
     let isolate = app.songbook.isolate;
-    let transcribe = crate::transcribe::control(ui, &app.transcribe, isolate, &mut asked);
+    let transcribe = crate::transcribe::control(
+        ui,
+        &app.transcribe,
+        isolate,
+        &mut app.view.songs.link,
+        &mut asked,
+    );
     out.extend(asked.into_iter().map(|d| match d {
         crate::transcribe::Do::Isolate(on) => Action::Songs(SongAction::Isolate(on)),
         d => Action::Transcribe(d),
