@@ -24,6 +24,11 @@ onset, offset, frame and velocity regressions and the pedal's offset and
 frame out, at 100 frames a second) and checks onnxruntime's outputs against
 PyTorch's on the recording's first ten seconds.
 
+Practice by ear (the microphone beside "Practice") listens with the same
+model, run on the microphone's last half second as you play
+(`crates/app/transcribe/src/live.rs`; `examples/ear.rs` scores it against a
+recording).
+
 KONTRA looks for `piano-transcription.onnx`, in order: the path in
 `KONTRA_TRANSCRIBE_MODEL`; the app bundle's `Contents/Resources` (or beside
 the executable); `~/Library/Application Support/kontra-v3/models/` on macOS

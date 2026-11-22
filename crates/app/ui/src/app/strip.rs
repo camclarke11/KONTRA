@@ -365,6 +365,12 @@ fn transport(ui: &mut Ui, app: &mut App, out: &mut Vec<Action>) -> Vec<El> {
         out.push(Action::Practice(hands));
     }
     items.push(practice.el);
+    let listen = crate::practice::listen(ui, &app.practice.ear);
+    if listen.changed {
+        app.practice.ear.on = !app.practice.ear.on;
+        out.push(Action::Listen(app.practice.ear.on));
+    }
+    items.push(listen.el);
     let open_menu = app.view.menu.as_deref() == Some("song-more");
     let more = icon_button(
         ui,

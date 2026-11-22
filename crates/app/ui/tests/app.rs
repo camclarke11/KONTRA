@@ -1010,6 +1010,7 @@ fn the_stage_practises_as_the_editor_does() {
         want: vec![60],
         struck: Vec::new(),
         wrong: Vec::new(),
+        ear: Default::default(),
     };
     settle(&mut ui, &mut app);
     assert!(on_screen(&ui, "stage") && on_screen(&ui, "practice-lane"));

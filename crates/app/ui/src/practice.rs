@@ -2,6 +2,9 @@
 //! header, and while a song waits for the player, the keys to press marked
 //! on the falling notes and on the keybed, those of them struck, and wrong
 //! keys held. The host's gate decides; this only draws what it says.
+//!
+//! Beside the hand is practice by ear ([`Listening`]): the microphone
+//! hears the keys of a keyboard that has no MIDI cable.
 
 use mui::prelude::*;
 
@@ -51,6 +54,22 @@ pub struct Practice {
     pub struck: Vec<u8>,
     /// Keys held that the song does not want now.
     pub wrong: Vec<u8>,
+    /// Practice by ear.
+    pub ear: Listening,
+}
+
+/// Practice by ear, as the header shows it: the player's switch, and what
+/// the microphone is doing.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Listening {
+    /// The player's switch: listen while practising.
+    pub on: bool,
+    /// The microphone is open and heard.
+    pub hearing: bool,
+    /// How loud it hears, 0 to 1.
+    pub level: f32,
+    /// Why it cannot listen, if it cannot.
+    pub problem: Option<String>,
 }
 
 impl Practice {
@@ -94,6 +113,44 @@ pub fn control(
     Response {
         el: r.el,
         changed: r.changed.and_then(|n| Hands::ALL.get(n).copied()),
+    }
+}
+
+/// The microphone beside the "Practice" dropdown: practice by ear, on or
+/// off, with how loud it hears while it listens, or what is wrong (as its
+/// tooltip, under a warning). Changed when clicked.
+pub fn listen(ui: &mut Ui, ear: &Listening) -> Response {
+    let tip = match (&ear.problem, ear.on, ear.hearing) {
+        (Some(problem), ..) => format!("Practice by ear cannot listen: {problem}. Click to turn it off"),
+        (None, true, true) => {
+            "Listening: play the notes on your own keyboard and the microphone hears them. Click to stop".into()
+        }
+        (None, true, false) => {
+            "Practice by ear is on: the microphone listens while you practise (choose a hand). Click to turn it off"
+                .into()
+        }
+        (None, false, _) => "Practise by ear: the microphone hears the notes you play, \
+             for a keyboard with no MIDI cable. It listens only while you practise"
+            .into(),
+    };
+    let icon = if ear.problem.is_some() {
+        kit::Icon::Warning
+    } else {
+        kit::Icon::Mic
+    };
+    let button = kit::icon_button(ui, "practice-listen", icon, &tip, ear.on);
+    let mut items = vec![button.el];
+    if ear.hearing && ear.problem.is_none() {
+        // Loudness as the ear has it: a quiet note still shows.
+        let level = f64::from(ear.level).sqrt();
+        items.push(kit::meter(level, crate::theme::TEXT * 2.).id("practice-level"));
+    }
+    Response {
+        el: row(items)
+            .gap(crate::theme::TIGHT)
+            .align(Align::Center)
+            .shrink(0),
+        changed: button.changed,
     }
 }
 
@@ -239,6 +296,7 @@ mod tests {
             want: vec![60, 64, 67],
             struck: vec![64],
             wrong: vec![62],
+            ear: Listening::default(),
         }
     }
 

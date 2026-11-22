@@ -443,7 +443,7 @@ pub struct Songs {
     /// Whether `KONTRA_PLAY` has been read ([`Songs::autoplay`]).
     autoplayed: AtomicBool,
     /// Practice mode: the hands chosen and what it shows ([`crate::practice`]).
-    pub practice: crate::practice::Practice,
+    pub practice: std::sync::Arc<crate::practice::Practice>,
     /// The file the last song came from, to export.
     path: Mutex<Option<PathBuf>>,
     /// The touch-ups it was read with, to export it as it played.
@@ -464,7 +464,7 @@ impl Default for Songs {
             folder: Mutex::new(None),
             shown: AtomicU32::new(u32::MAX),
             autoplayed: AtomicBool::new(false),
-            practice: crate::practice::Practice::default(),
+            practice: std::sync::Arc::default(),
             path: Mutex::new(None),
             touch: Mutex::new(Touch::NONE),
         }
@@ -627,7 +627,7 @@ impl Songs {
         };
         let before = out.len();
         let settings = self.transport.settings();
-        let practice = (&self.practice, heard);
+        let practice = (&*self.practice, heard);
         let r = playing.play(&settings, &self.transport, practice, rate, frames, out);
         let after = f64::from(r.from) / rate.max(1.0);
         self.transport.head.stamp(r.base, after, r.end, r.speed);

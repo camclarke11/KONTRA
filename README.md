@@ -8,6 +8,8 @@
 > - **A Songs tab** of MIDI folders with favourites and recents, and optional auto-pedal, humanise, chord rolls and
 >   velocity curves for rough files.
 > - **Practice** (the song waits for your hand), **Record** to MIDI, and **Export** to WAV or MP4.
+> - **Practice by ear:** with the microphone on (beside "Practice"), the song hears the notes you play on a keyboard
+>   that has no MIDI cable. It uses the transcription model below, and listens only while you practise.
 > - **Live notes:** what you play rises from the keys as you play it.
 > - **Transcribe a recording:** a piano recording becomes a MIDI song (ByteDance's piano transcription, run in Rust;
 >   see [tools/transcribe-model](tools/transcribe-model/README.md)).

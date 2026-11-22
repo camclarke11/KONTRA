@@ -137,6 +137,8 @@ pub enum SongAction {
     Rescan,
     /// Transcribe a recording's piano alone (true), or all of it.
     Isolate(bool),
+    /// Keep that practice is by ear (true), or not.
+    Listen(bool),
     /// Move this song's file to the Trash.
     Trash(PathBuf),
 }

@@ -38,6 +38,8 @@ pub enum Icon {
     /// Corners pointing out: fill the screen; in: give it back.
     Expand,
     Contract,
+    /// A microphone: practice by ear.
+    Mic,
 }
 
 /// `icon` in `ink`, `size` points square.
@@ -194,6 +196,28 @@ pub fn glyph(icon: Icon, size: f64, ink: Fill) -> El {
             ]
             .map(|c| line(&c, false))
             .into(),
+            Icon::Mic => {
+                // Its head, a cradle under it, and its stand.
+                let head: Vec<_> = (0..=12)
+                    .map(|n| PI + f64::from(n) * PI / 12.)
+                    .map(|a| (8. + 2. * a.cos(), 4.5 + 2. * a.sin()))
+                    .chain(
+                        (0..=12)
+                            .map(|n| f64::from(n) * PI / 12.)
+                            .map(|a| (8. + 2. * a.cos(), 7.5 + 2. * a.sin())),
+                    )
+                    .collect();
+                let cradle: Vec<_> = (0..=12)
+                    .map(|n| f64::from(n) * PI / 12.)
+                    .map(|a| (8. + 4. * a.cos(), 7.5 + 4. * a.sin()))
+                    .collect();
+                vec![
+                    line(&head, true),
+                    line(&cradle, false),
+                    line(&[(8., 11.5), (8., 13.5)], false),
+                    line(&[(5.5, 13.5), (10.5, 13.5)], false),
+                ]
+            }
         }
     })
     .square(size)

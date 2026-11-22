@@ -16,6 +16,7 @@ mod folder;
 mod input;
 mod live;
 mod look;
+mod mic;
 mod midi_out;
 mod pedals;
 #[cfg(test)]
@@ -125,6 +126,8 @@ pub struct Shared {
     transcribe: transcribe::Transcriber,
     /// What KONTRA plays, sent on to other apps ([`midi_out`]).
     midi_out: midi_out::MidiOut,
+    /// The microphone, hearing the player's keys for practice ([`mic`]).
+    mic: mic::Mic,
     /// Exporting the song to audio or video ([`export`]).
     export: export::Exports,
     /// The environment's practice, take and export ([`studio::Auto`]).
@@ -286,7 +289,12 @@ impl BackgroundTask for Tick {
         let browser = browser.get_or_insert_with(browse);
         browser.poll();
         let mut book = lock(&p.shared.songbook.book);
-        let book = book.get_or_insert_with(songbook::open);
+        // Practice by ear is as the player last left it.
+        let book = book.get_or_insert_with(|| {
+            let book = songbook::open();
+            p.shared.mic.switch(book.listen());
+            book
+        });
         for r in requests {
             let loads = r.loads();
             match r {
@@ -374,6 +382,9 @@ impl BackgroundTask for Tick {
             _ => {}
         }
         book.poll();
+        // The microphone listens while the player practises by ear.
+        let practising = p.shared.song.practice.hands() != kontra_ui::practice::Hands::Off;
+        p.shared.mic.update(practising, &p.shared.song.practice);
         let song_moved = p.shared.song.tick() | transcribing;
         // Recording and exporting: a take saved, an export finished.
         let studio_moved = studio(p, &mut report);

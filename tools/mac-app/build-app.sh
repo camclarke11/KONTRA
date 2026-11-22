@@ -74,7 +74,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSMicrophoneUsageDescription</key><string>KONTRA only uses audio input if you turn it on in its Settings menu.</string>
+  <key>NSMicrophoneUsageDescription</key><string>KONTRA listens to the piano you play when you turn on practice by ear, and only while you practise.</string>
   <key>NSHumanReadableCopyright</key><string>KONTRA by DerpcatMusic and contributors, Apache-2.0. This is camclarke11's fork, version ${full}, built from ${commit}.</string>
   <key>KONTRASourceCommit</key><string>${commit}</string>
 </dict>
