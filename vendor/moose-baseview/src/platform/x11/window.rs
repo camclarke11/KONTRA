@@ -6,3 +6,7 @@ pub type WindowHandle = WindowThreadHandle;
 pub fn copy_to_clipboard(_data: &str) {
     unimplemented!()
 }
+
+pub fn paste_from_clipboard() -> Option<String> {
+    None
+}

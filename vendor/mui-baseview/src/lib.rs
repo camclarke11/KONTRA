@@ -1382,8 +1382,8 @@ const fn native_cursor(cursor: Cursor) -> MouseCursor {
 }
 
 /// X11 drops a selection when its owner goes, so Linux keeps an arboard
-/// owner alive. baseview writes the clipboard elsewhere but cannot read it:
-/// there, a paste gets what this editor copied last.
+/// owner alive. On macOS baseview reads the system pasteboard; on Windows it
+/// cannot, and a paste there gets what this editor copied last.
 ///
 /// Also a [`mui::Clipboard`], for a baseview host of your own:
 /// `Ui::new(theme).clipboard(Clipboard::default())`.
@@ -1421,9 +1421,11 @@ impl Clipboard {
             let _ = x11.set_text(text.to_owned());
         }
     }
+    /// The system clipboard where baseview reads it (macOS), so a link
+    /// copied in a browser pastes; else what this editor copied last.
     #[cfg(not(target_os = "linux"))]
     fn read(&mut self) -> Option<String> {
-        self.last.clone()
+        baseview::paste_from_clipboard().or_else(|| self.last.clone())
     }
     #[cfg(not(target_os = "linux"))]
     fn write(&mut self, text: &str) {
