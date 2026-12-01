@@ -120,3 +120,10 @@ as a `CursorMoved` first.
 Witnesses: `native_temporary_grabs_preserve_gestures_but_real_focus_loss_cancels`
 under Xvfb (fails without the patch) and
 `a_focus_loss_two_frames_after_the_release_keeps_the_click` (MUI's timing).
+
+## Reading the clipboard on macOS
+
+`paste_from_clipboard()` beside `copy_to_clipboard()` reads the general
+pasteboard's string on macOS (`None` on Windows and X11, where
+mui-baseview has arboard or nothing), so a paste can take text copied in
+another app.

@@ -214,3 +214,8 @@ pub fn copy_to_clipboard(string: &str) {
     pb.clearContents();
     pb.setString_forType(&ns_str, unsafe { NSPasteboardTypeString });
 }
+
+pub fn paste_from_clipboard() -> Option<String> {
+    let pb = NSPasteboard::generalPasteboard();
+    pb.stringForType(unsafe { NSPasteboardTypeString }).map(|s| s.to_string())
+}
